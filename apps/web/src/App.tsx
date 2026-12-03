@@ -14,7 +14,7 @@ export interface DeploymentRecord {
 }
 
 export function App() {
-  const [apiKey, setApiKey] = useState(() => localStorage.getItem('deployservice_api_key') || '');
+  const [apiKey, setApiKey] = useState(() => localStorage.getItem('deployr_api_key') || '');
   const [repoUrl, setRepoUrl] = useState('');
   const [deployments, setDeployments] = useState<DeploymentRecord[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -34,7 +34,7 @@ export function App() {
   // Save API key
   const handleApiKeyChange = (val: string) => {
     setApiKey(val);
-    localStorage.setItem('deployservice_api_key', val);
+    localStorage.setItem('deployr_api_key', val);
   };
 
   // Fetch deployments list
@@ -340,7 +340,7 @@ export function App() {
           </div>
           <div>
             <h1 className="text-lg font-semibold tracking-tight text-white flex items-center gap-2">
-              DeployService
+              Deployr
               <span className="text-[10px] bg-indigo-900/60 text-indigo-300 border border-indigo-700/60 px-2 py-0.5 rounded-full">
                 v1.0
               </span>

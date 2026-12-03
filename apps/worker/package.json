@@ -1,5 +1,5 @@
 {
-  "name": "@deployservice/worker",
+  "name": "@deployr/worker",
   "version": "1.0.0",
   "type": "module",
   "main": "dist/index.js",
@@ -8,7 +8,7 @@
     "start": "node dist/index.js"
   },
   "dependencies": {
-    "@deployservice/shared": "workspace:*",
+    "@deployr/shared": "workspace:*",
     "bullmq": "^5.8.0",
     "dockerode": "^4.0.2",
     "tar-stream": "^2.2.0"

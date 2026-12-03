@@ -1,22 +1,22 @@
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: deployservice-postgres
+    container_name: deployr-postgres
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: deployservice
+      POSTGRES_DB: deployr
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U postgres -d deployservice']
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d deployr']
       interval: 3s
       timeout: 3s
       retries: 10
 
   redis:
     image: redis:7-alpine
-    container_name: deployservice-redis
+    container_name: deployr-redis
     volumes:
       - redisdata:/data
     healthcheck:
@@ -27,7 +27,7 @@ services:
 
   minio:
     image: cgr.dev/chainguard/minio@sha256:59953701f8f8d0de81aab456f0b0b6c0a1804119415559bf7ede79d944108879
-    container_name: deployservice-minio
+    container_name: deployr-minio
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: minioadmin
@@ -44,11 +44,11 @@ services:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
-    container_name: deployservice-api
+    container_name: deployr-api
     environment:
       NODE_ENV: development
       API_PORT: 3000
-      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/deployservice
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/deployr
       REDIS_URL: redis://redis:6379
       S3_ENDPOINT: http://minio:9000
       S3_REGION: us-east-1
@@ -77,10 +77,10 @@ services:
     build:
       context: .
       dockerfile: apps/worker/Dockerfile
-    container_name: deployservice-worker
+    container_name: deployr-worker
     environment:
       NODE_ENV: development
-      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/deployservice
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/deployr
       REDIS_URL: redis://redis:6379
       S3_ENDPOINT: http://minio:9000
       S3_REGION: us-east-1
@@ -103,8 +103,8 @@ services:
         condition: service_completed_successfully
 
   builder:
-    container_name: deployservice-builder
-    image: deployservice-builder:latest
+    container_name: deployr-builder
+    image: deployr-builder:latest
     build:
       context: .
       dockerfile: docker/builder/Dockerfile
@@ -115,11 +115,11 @@ services:
     build:
       context: .
       dockerfile: apps/router/Dockerfile
-    container_name: deployservice-router
+    container_name: deployr-router
     environment:
       NODE_ENV: development
       ROUTER_PORT: 8080
-      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/deployservice
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/deployr
       S3_ENDPOINT: http://minio:9000
       S3_REGION: us-east-1
       S3_ACCESS_KEY_ID: minioadmin
@@ -140,7 +140,7 @@ services:
     build:
       context: .
       dockerfile: apps/web/Dockerfile
-    container_name: deployservice-web
+    container_name: deployr-web
     ports:
       - '127.0.0.1:5173:5173'
     depends_on:
@@ -153,4 +153,4 @@ volumes:
 
 networks:
   default:
-    name: deployservice-network
+    name: deployr-network

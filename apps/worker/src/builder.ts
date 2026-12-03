@@ -13,7 +13,7 @@ import {
   updateDeploymentStatus,
   uploadObject,
   UserBuildError,
-} from '@deployservice/shared';
+} from '@deployr/shared';
 import { validateAndExtractTar } from './tar-extractor.js';
 import { DeploymentLogWriter } from './stream-writer.js';
 
@@ -61,7 +61,7 @@ export async function cancelActiveBuild(
   cancelledDeployments.add(deploymentId);
   logger.info({ deploymentId }, 'Cancelling active build container');
 
-  const containerName = `deployservice-build-${deploymentId}`;
+  const containerName = `deployr-build-${deploymentId}`;
   try {
     const ctr = docker.getContainer(containerName);
     await ctr.kill().catch(() => {});
@@ -76,7 +76,7 @@ export function setDockerClient(client: Docker | null) {
   dockerInstance = client;
 }
 
-export const BUILD_NETWORK_NAME = 'deployservice-build-net';
+export const BUILD_NETWORK_NAME = 'deployr-build-net';
 
 /**
  * Idempotently ensures that the dedicated build bridge network exists.
@@ -98,7 +98,7 @@ export async function ensureBuildNetwork(
         Driver: 'bridge',
         CheckDuplicate: true,
         Labels: {
-          'deployservice.managed': 'true',
+          'deployr.managed': 'true',
         },
       });
       logger.info({ networkName }, 'Created isolated build network');
@@ -119,7 +119,7 @@ export interface ReaperResult {
 
 /**
  * Startup reaper: forcefully removes any orphaned build containers and volumes
- * labeled with 'deployservice.managed=true' left over from previous crashes.
+ * labeled with 'deployr.managed=true' left over from previous crashes.
  * Scoped by age (> maxAgeMs, default 5m) or stopped state, and never kills
  * resources belonging to active deployments on this worker instance.
  */
@@ -134,19 +134,19 @@ export async function reapOrphanedContainers(
   try {
     const containers = await docker.listContainers({
       all: true,
-      filters: { label: ['deployservice.managed=true'] },
+      filters: { label: ['deployr.managed=true'] },
     });
 
     for (const info of containers) {
       try {
-        const deploymentId = info.Labels?.['deployservice.deployment_id'];
+        const deploymentId = info.Labels?.['deployr.deployment_id'];
         if (deploymentId && activeDeployments.has(deploymentId)) {
           continue; // Skip actively executing deployment on this worker
         }
 
         // Scope running containers: if recently created, do not touch (may belong to another worker)
         if (info.State === 'running' || info.State === 'restarting') {
-          const createdAtStr = info.Labels?.['deployservice.created_at'];
+          const createdAtStr = info.Labels?.['deployr.created_at'];
           const createdAt = createdAtStr ? new Date(createdAtStr).getTime() : 0;
           if (createdAt && now - createdAt < maxAgeMs) {
             continue;
@@ -176,18 +176,18 @@ export async function reapOrphanedContainers(
 
     // Also reap any orphaned build volumes
     const { Volumes: volumes } = await docker.listVolumes({
-      filters: { label: ['deployservice.managed=true'] },
+      filters: { label: ['deployr.managed=true'] },
     });
 
     if (volumes) {
       for (const vol of volumes) {
         try {
-          const deploymentId = vol.Labels?.['deployservice.deployment_id'];
+          const deploymentId = vol.Labels?.['deployr.deployment_id'];
           if (deploymentId && activeDeployments.has(deploymentId)) {
             continue;
           }
 
-          const createdAtStr = vol.Labels?.['deployservice.created_at'];
+          const createdAtStr = vol.Labels?.['deployr.created_at'];
           const createdAt = createdAtStr ? new Date(createdAtStr).getTime() : 0;
           if (createdAt && now - createdAt < maxAgeMs) {
             continue;
@@ -291,7 +291,7 @@ export async function executeBuild(
   const timeoutMs = options.timeoutMs ?? config.BUILD_TIMEOUT_MS;
   const maxLogBytes = options.maxLogBytes ?? 2 * 1024 * 1024; // 2 MB cap
 
-  const containerName = `deployservice-build-${deploymentId}`;
+  const containerName = `deployr-build-${deploymentId}`;
   const volumeName = `deployservice-vol-${deploymentId}`;
 
   activeDeployments.add(deploymentId);
@@ -319,9 +319,9 @@ export async function executeBuild(
     await docker.createVolume({
       Name: volumeName,
       Labels: {
-        'deployservice.managed': 'true',
-        'deployservice.deployment_id': deploymentId,
-        'deployservice.created_at': new Date().toISOString(),
+        'deployr.managed': 'true',
+        'deployr.deployment_id': deploymentId,
+        'deployr.created_at': new Date().toISOString(),
       },
     });
     volume = docker.getVolume(volumeName);
@@ -329,12 +329,12 @@ export async function executeBuild(
     // 3. Create sandboxed sibling build container
     const createdContainer = (await docker.createContainer({
       name: containerName,
-      Image: 'deployservice-builder:latest',
+      Image: 'deployr-builder:latest',
       Env: [`REPO_URL=${repoUrl}`],
       Labels: {
-        'deployservice.managed': 'true',
-        'deployservice.deployment_id': deploymentId,
-        'deployservice.created_at': new Date().toISOString(),
+        'deployr.managed': 'true',
+        'deployr.deployment_id': deploymentId,
+        'deployr.created_at': new Date().toISOString(),
       },
       HostConfig: {
         // Resource limits

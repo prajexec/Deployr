@@ -16,8 +16,8 @@ RUN pnpm install --frozen-lockfile
 COPY packages/shared ./packages/shared
 COPY apps/router ./apps/router
 
-RUN pnpm --filter @deployservice/shared build
-RUN pnpm --filter @deployservice/router build
+RUN pnpm --filter @deployr/shared build
+RUN pnpm --filter @deployr/router build
 
 FROM node:20-alpine AS runner
 

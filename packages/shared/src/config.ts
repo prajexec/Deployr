@@ -7,7 +7,7 @@ const configSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   API_PORT: z.coerce.number().default(3000),
   ROUTER_PORT: z.coerce.number().default(8080),
-  DATABASE_URL: z.string().default('postgresql://postgres:postgres@localhost:5432/deployservice'),
+  DATABASE_URL: z.string().default('postgresql://postgres:postgres@localhost:5432/deployr'),
   REDIS_URL: z.string().default('redis://localhost:6379'),
   S3_ENDPOINT: z.string().default('http://localhost:9000'),
   S3_REGION: z.string().default('us-east-1'),

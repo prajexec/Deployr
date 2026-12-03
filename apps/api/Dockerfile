@@ -16,8 +16,8 @@ RUN pnpm install --frozen-lockfile
 COPY packages/shared ./packages/shared
 COPY apps/api ./apps/api
 
-RUN pnpm --filter @deployservice/shared build
-RUN pnpm --filter @deployservice/api build
+RUN pnpm --filter @deployr/shared build
+RUN pnpm --filter @deployr/api build
 
 FROM node:20-alpine AS runner
 

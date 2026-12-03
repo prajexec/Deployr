@@ -1,7 +1,7 @@
 #!/bin/sh
 set -e
 
-echo "[builder] DeployService Container Sandbox Entrypoint started."
+echo "[builder] Deployr Container Sandbox Entrypoint started."
 
 # 1. Strict URL validation
 if [ -z "$REPO_URL" ]; then

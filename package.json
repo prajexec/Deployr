@@ -1,5 +1,5 @@
 {
-  "name": "deployservice-monorepo",
+  "name": "deployr-monorepo",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -11,8 +11,8 @@
     "lint": "echo 'Linting skipped'",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "db:generate": "pnpm --filter @deployservice/shared db:generate",
-    "db:migrate": "pnpm --filter @deployservice/shared db:migrate"
+    "db:generate": "pnpm --filter @deployr/shared db:generate",
+    "db:migrate": "pnpm --filter @deployr/shared db:migrate"
   },
   "devDependencies": {
     "@types/node": "^20.14.0",

@@ -8,7 +8,7 @@ const __dirname = path.dirname(__filename);
 export default defineConfig({
   resolve: {
     alias: {
-      '@deployservice/shared': path.resolve(__dirname, 'packages/shared/src/index.ts'),
+      '@deployr/shared': path.resolve(__dirname, 'packages/shared/src/index.ts'),
     },
   },
   css: {
