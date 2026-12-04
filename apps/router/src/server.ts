@@ -12,7 +12,7 @@ import {
   isValidDeploymentId,
   isValidProjectId,
   logger,
-} from '@deployservice/shared';
+} from '@deployr/shared';
 
 export interface RouterOptions {
   deploymentTtlMs?: number;

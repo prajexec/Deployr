@@ -1,4 +1,4 @@
-import { getConfig, logger } from '@deployservice/shared';
+import { getConfig, logger } from '@deployr/shared';
 import { buildRouter } from './server.js';
 
 const config = getConfig();

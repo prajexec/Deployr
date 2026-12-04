@@ -1,4 +1,4 @@
-import { logger, Redis } from '@deployservice/shared';
+import { logger, Redis } from '@deployr/shared';
 
 export interface StreamLogEntry {
   id: string;

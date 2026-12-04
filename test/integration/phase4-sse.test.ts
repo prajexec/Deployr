@@ -13,7 +13,7 @@ import {
   runMigrations,
   updateDeploymentStatus,
   uploadObject,
-} from '@deployservice/shared';
+} from '@deployr/shared';
 import { buildServer } from '../../apps/api/src/server.js';
 import { DeploymentLogWriter } from '../../apps/worker/src/stream-writer.js';
 

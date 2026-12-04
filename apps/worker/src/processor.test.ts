@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { UnrecoverableError } from 'bullmq';
-import { InfrastructureError, UserBuildError } from '@deployservice/shared';
+import { InfrastructureError, UserBuildError } from '@deployr/shared';
 import { processDeploymentJob } from './processor.js';
 
 describe('Worker Job Processor Security & Retries', () => {

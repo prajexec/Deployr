@@ -24,7 +24,7 @@ import {
   rollbackProjectDeployment,
   updateDeploymentStatus,
   validateRepoUrl,
-} from '@deployservice/shared';
+} from '@deployr/shared';
 import { getDeploymentQueue } from './queue.js';
 import {
   compareStreamIds,
@@ -288,7 +288,7 @@ export function buildServer(): FastifyInstance {
         // Active build (cloning, building, uploading): publish cancel message to worker
         try {
           const redis = getRedisClient();
-          await redis.publish('deployservice:cancel', id);
+          await redis.publish('deployr:cancel', id);
         } catch (pubErr: any) {
           logger.warn({ id, err: pubErr.message }, 'Failed publishing cancellation to Redis');
         }
@@ -304,7 +304,7 @@ export function buildServer(): FastifyInstance {
       try {
         const redis = getRedisClient();
         await redis.xadd(
-          `deployservice:logs:${id}`,
+          `deployr:logs:${id}`,
           '*',
           'event',
           'end',
@@ -367,7 +367,7 @@ export function buildServer(): FastifyInstance {
       // 2. Clean up Redis streams and keys
       try {
         const redis = getRedisClient();
-        await redis.del(`logs:${id}`, `deployservice:logs:${id}`);
+        await redis.del(`logs:${id}`, `deployr:logs:${id}`);
       } catch (redisErr: any) {
         logger.warn({ id, err: redisErr.message }, 'Failed deleting Redis log keys for deployment');
       }

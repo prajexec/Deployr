@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import * as shared from '@deployservice/shared';
+import * as shared from '@deployr/shared';
 import * as queueModule from './queue.js';
 import { buildServer, validateApiKeyConfig } from './server.js';
 
@@ -479,7 +479,7 @@ describe('API Server', () => {
       expect(deleteAssetsSpy).toHaveBeenCalledWith(VALID_ID);
       expect(mockRedis.del).toHaveBeenCalledWith(
         `logs:${VALID_ID}`,
-        `deployservice:logs:${VALID_ID}`
+        `deployr:logs:${VALID_ID}`
       );
       expect(deleteRecordSpy).toHaveBeenCalledWith(VALID_ID);
       await app.close();

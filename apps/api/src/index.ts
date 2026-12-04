@@ -5,7 +5,7 @@ import {
   getConfig,
   logger,
   runMigrations,
-} from '@deployservice/shared';
+} from '@deployr/shared';
 import { buildServer } from './server.js';
 
 async function main() {

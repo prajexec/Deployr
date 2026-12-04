@@ -13,7 +13,7 @@ import {
   updateDeploymentStatus,
   DeploymentStatus,
   runMigrations,
-} from '@deployservice/shared';
+} from '@deployr/shared';
 
 describe(
   'Phase 2 Integration: Live Docker Services (Postgres, Redis, MinIO)',

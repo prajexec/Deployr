@@ -9,7 +9,7 @@ import {
   getDeployment,
   updateDeploymentStatus,
   validateRepoUrl,
-} from '@deployservice/shared';
+} from '@deployr/shared';
 import { buildRouter } from '../../apps/router/src/server.js';
 import { executeBuild, reapOrphanedContainers } from '../../apps/worker/src/builder.js';
 
@@ -36,16 +36,16 @@ describe(
       storageStore.clear();
 
       // Mock DB operations to in-memory store while executing real Docker containers
-      vi.spyOn(await import('@deployservice/shared'), 'getDeployment').mockImplementation(
+      vi.spyOn(await import('@deployr/shared'), 'getDeployment').mockImplementation(
         async (id: string) => deploymentsStore.get(id) || null
       );
 
-      vi.spyOn(await import('@deployservice/shared'), 'updateDeploymentStatus').mockImplementation(
+      vi.spyOn(await import('@deployr/shared'), 'updateDeploymentStatus').mockImplementation(
         async (id: string, nextStatus: any, updates = {}) => {
           const current = deploymentsStore.get(id);
           if (!current) throw new Error(`Deployment ${id} not found`);
 
-          const { assertTransition } = await import('@deployservice/shared');
+          const { assertTransition } = await import('@deployr/shared');
           assertTransition(current.status as any, nextStatus);
 
           const updated: DeploymentRecord = {
@@ -58,7 +58,7 @@ describe(
         }
       );
 
-      vi.spyOn(await import('@deployservice/shared'), 'uploadObject').mockImplementation(
+      vi.spyOn(await import('@deployr/shared'), 'uploadObject').mockImplementation(
         async (key: string, body: any, contentType: string) => {
           storageStore.set(key, {
             body: Buffer.isBuffer(body) ? body : Buffer.from(body),
@@ -67,7 +67,7 @@ describe(
         }
       );
 
-      vi.spyOn(await import('@deployservice/shared'), 'getObject').mockImplementation(
+      vi.spyOn(await import('@deployr/shared'), 'getObject').mockImplementation(
         async (key: string) => {
           const item = storageStore.get(key);
           if (!item) {
@@ -90,7 +90,7 @@ describe(
         xrange: vi.fn().mockResolvedValue([]),
         publish: vi.fn().mockResolvedValue(1),
       };
-      vi.spyOn(await import('@deployservice/shared'), 'getRedisClient').mockReturnValue(
+      vi.spyOn(await import('@deployr/shared'), 'getRedisClient').mockReturnValue(
         mockRedis as any
       );
     });

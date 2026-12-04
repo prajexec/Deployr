@@ -1,12 +1,12 @@
 # Security Architecture & Threat Model
 
-DeployService runs untrusted user-submitted code in strictly isolated, ephemeral Docker sandbox containers. This document details the defense-in-depth architecture, threat model, and honest known limitations.
+Deployr runs untrusted user-submitted code in strictly isolated, ephemeral Docker sandbox containers. This document details the defense-in-depth architecture, threat model, and honest known limitations.
 
 ---
 
 ## 1. Container Sandbox Isolation
 
-Untrusted repository builds (`git clone`, `npm install`, `npm run build`) execute inside throwaway sibling containers created from an immutable, non-root builder image (`deployservice-builder:latest`).
+Untrusted repository builds (`git clone`, `npm install`, `npm run build`) execute inside throwaway sibling containers created from an immutable, non-root builder image (`deployr-builder:latest`).
 
 ### Immutable Security Constraints
 
@@ -20,7 +20,7 @@ Every build container is enforced with:
 - **Privilege Escalation Blocked**: `SecurityOpt: ["no-new-privileges:true"]` prevents setuid/setgid binaries from acquiring elevated privileges.
 - **Read-Only Root Filesystem**: `ReadonlyRootfs: true`. The container's system directories (`/etc`, `/usr`, `/bin`, `/lib`) are strictly read-only.
 - **Storage Isolation**:
-  - Ephemeral per-build disk volume (`deployservice-vol-<id>`) mounted at `/build`.
+  - Ephemeral per-build disk volume (`deployr-vol-<id>`) mounted at `/build`.
   - Zero host filesystem bind mounts.
   - Temporary in-memory `/tmp` filesystem mounted as `rw,noexec,nosuid,size=64m`.
 - **Docker Socket Isolation**: `/var/run/docker.sock` is **NEVER** mounted inside build containers. Only the worker daemon receives the Docker socket.
@@ -31,8 +31,8 @@ Every build container is enforced with:
 
 ## 2. Network Isolation Architecture
 
-- **Dedicated Build Bridge Network**: Build containers run on `deployservice-build-net`.
-- **Internal Service Segregation**: Internal database and cache services (`postgres`, `redis`, `minio`) run on the compose network (`deployservice-network`). Containers on `deployservice-build-net` cannot resolve or reach these services by hostname (NXDOMAIN).
+- **Dedicated Build Bridge Network**: Build containers run on `deployr-build-net`.
+- **Internal Service Segregation**: Internal database and cache services (`postgres`, `redis`, `minio`) run on the compose network (`deployr-network`). Containers on `deployr-build-net` cannot resolve or reach these services by hostname (NXDOMAIN).
 - **Loopback Interface Binding (127.0.0.1)**: Every published port across `docker-compose.yml` (API 3000, Router 8080, Web 5173) and `docker-compose.dev.yml` (Postgres 5432, Redis 6379, MinIO 9000/9001) is strictly bound to `127.0.0.1`. Without this explicit loopback constraint, Docker would bind ports to `0.0.0.0` by default, making these services reachable across the local area network (LAN).
 - **Unpublished Internal Ports**: In the default `docker-compose.yml`, internal ports for `postgres`, `redis`, and `minio` are **NOT published** to the host interface. Development port mappings are confined to `docker-compose.dev.yml`.
 

@@ -1,5 +1,5 @@
 import { Queue } from 'bullmq';
-import { getRedisClient } from '@deployservice/shared';
+import { getRedisClient } from '@deployr/shared';
 
 export const DEPLOYMENT_QUEUE_NAME = 'deployments';
 

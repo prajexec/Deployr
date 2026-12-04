@@ -1,12 +1,12 @@
-# Technical Interview Guide: DeployService Deep Dive
+# Technical Interview Guide: Deployr Deep Dive
 
-This document is a technical walkthrough of DeployService. It covers the end-to-end architecture, the engineering trade-offs behind each design decision, post-mortems of bugs caught and fixed during development, and anticipated system design interview questions with honest, production-grounded answers.
+This document is a technical walkthrough of Deployr. It covers the end-to-end architecture, the engineering trade-offs behind each design decision, post-mortems of bugs caught and fixed during development, and anticipated system design interview questions with honest, production-grounded answers.
 
 ---
 
 ## 1. Architecture Walkthrough
 
-DeployService is a self-hosted static site deployment platform designed to run untrusted third-party code safely and serve production web applications at scale.
+Deployr is a self-hosted static site deployment platform designed to run untrusted third-party code safely and serve production web applications at scale.
 
 ```
        [ Client / Dashboard / Browser ]
@@ -35,7 +35,7 @@ DeployService is a self-hosted static site deployment platform designed to run u
 1. **Intake & Validation**: User calls `POST /deployments` with a GitHub repository URL and `x-api-key`. The API runs strict validation (GitHub domain allowlist, SSRF checks, CLI flag defense), creates an immutable deployment record in PostgreSQL (`queued`), and pushes a job to BullMQ.
 2. **Worker Dequeue**: A worker process pulls the job. It marks the state `cloning` in PostgreSQL and contacts the local Docker daemon over the Unix domain socket `/var/run/docker.sock` to launch an isolated sibling build container.
 3. **Isolated Build**: The container mounts an ephemeral per-build volume at `/build`. Running as an unprivileged user (`builduser`, UID 10001) on a read-only rootfs with all Linux capabilities dropped, it shallow-clones the repo, detects the project framework (Vite, Next.js, CRA, Astro, or static HTML), executes `npm install` and `npm run build`, and stages outputs in `/build/output`.
-4. **Log Streaming**: Throughout the build, stdout and stderr are demuxed, capped at 2MB, scanned with regex token redactors, and pushed to a deployment-specific Redis Stream (`deployservice:logs:<id>`). Clients receive live updates via Server-Sent Events (SSE).
+4. **Log Streaming**: Throughout the build, stdout and stderr are demuxed, capped at 2MB, scanned with regex token redactors, and pushed to a deployment-specific Redis Stream (`deployr:logs:<id>`). Clients receive live updates via Server-Sent Events (SSE).
 5. **Artifact Extraction & Storage**: The worker pulls the output directory via Docker Engine's `container.getArchive()` API, validates tar headers against Zip Slip path traversal and decompression bombs in memory, and uploads the files to MinIO S3 storage under `deployments/<id>/*`.
 6. **Atomic Release & Dual Routing**: Once all files are written, the deployment transitions to `deployed` in PostgreSQL, and `projects.current_deployment_id` is updated atomically. The edge router immediately serves the build on `http://<deploymentId>.localhost:8080` (preview) and `http://<projectId>.localhost:8080` (production).
 
@@ -100,7 +100,7 @@ DeployService is a self-hosted static site deployment platform designed to run u
 
 ### 4. Docker Desktop Host-Gateway Egress Nuance
 
-- **Bug**: Build containers on bridge network `deployservice-build-net` were able to reach `host.docker.internal` and the Docker host gateway IP (`172.x.0.1`), allowing TCP connections to published host ports (`3000` API, `8080` Router).
+- **Bug**: Build containers on bridge network `deployr-build-net` were able to reach `host.docker.internal` and the Docker host gateway IP (`172.x.0.1`), allowing TCP connections to published host ports (`3000` API, `8080` Router).
 - **Fix**: Added loopback interface binding (`127.0.0.1:<port>:<port>`) across all compose files so published ports are inaccessible from external interfaces. Added constant-time `API_KEY` authentication on all mutating endpoints (`POST /deployments`, `POST /cancel`, `POST /rollback`), ensuring unauthenticated containers cannot trigger builds or extract deployment lists.
 
 ---
@@ -120,7 +120,7 @@ DeployService is a self-hosted static site deployment platform designed to run u
 ### Q2: Can a build container reach internal infrastructure like PostgreSQL or Redis?
 
 **Answer**:
-In production (`docker-compose.yml`), internal databases (`postgres:5432`, `redis:6379`, `minio:9000`) run on `deployservice-network`. Build containers run on a separate bridge network (`deployservice-build-net`). They cannot resolve these services by hostname (NXDOMAIN) and their ports are not published to the host.
+In production (`docker-compose.yml`), internal databases (`postgres:5432`, `redis:6379`, `minio:9000`) run on `deployr-network`. Build containers run on a separate bridge network (`deployr-build-net`). They cannot resolve these services by hostname (NXDOMAIN) and their ports are not published to the host.
 However, because containers need outbound internet access to fetch npm packages, packets can reach the Docker host gateway IP. If an operator runs `docker-compose.dev.yml` (which maps database ports to host `127.0.0.1`), host routing may allow connecting to the gateway IP. We explicitly document this in `SECURITY.md` and enforce that production never runs the dev overlay. Future work will introduce an internal forward egress proxy.
 
 ### Q3: Why use Server-Sent Events (SSE) instead of WebSockets for live build logs?
@@ -135,7 +135,7 @@ Through supervisor crash recovery (`recoverStuckDeployments`):
 
 1. On worker startup and periodically every 60 seconds, the worker queries PostgreSQL for deployments in non-terminal states (`cloning`, `building`, `uploading`).
 2. It cross-references active memory (`activeDeployments`), the BullMQ queue (`queue.getJobs(['waiting', 'active', 'delayed', 'prioritized'])`), and the deployment's elapsed time against `BUILD_TIMEOUT_MS`.
-3. If a build is orphaned (not in memory, not queued in BullMQ, and older than the timeout), the supervisor forcefully kills its container (`deployservice-build-<id>`), removes its per-build volume (`deployservice-vol-<id>`), marks the deployment `failed` in Postgres with `Build worker terminated unexpectedly (recovered by supervisor)`, and emits a terminal `end` event to the Redis stream.
+3. If a build is orphaned (not in memory, not queued in BullMQ, and older than the timeout), the supervisor forcefully kills its container (`deployr-build-<id>`), removes its per-build volume (`deployr-vol-<id>`), marks the deployment `failed` in Postgres with `Build worker terminated unexpectedly (recovered by supervisor)`, and emits a terminal `end` event to the Redis stream.
 
 ### Q5: What are the scaling bottlenecks of this architecture?
 

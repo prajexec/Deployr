@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import * as shared from '@deployservice/shared';
+import * as shared from '@deployr/shared';
 import { activeDeployments } from './builder.js';
 import { recoverStuckDeployments } from './recovery.js';
 
@@ -81,10 +81,10 @@ describe('Worker Crash Recovery', () => {
       })
     );
 
-    expect(mockDocker.getContainer).toHaveBeenCalledWith('deployservice-build-d-stuck1');
-    expect(mockDocker.getContainer).toHaveBeenCalledWith('deployservice-build-d-stuck2');
-    expect(mockDocker.getVolume).toHaveBeenCalledWith('deployservice-vol-d-stuck1');
-    expect(mockDocker.getVolume).toHaveBeenCalledWith('deployservice-vol-d-stuck2');
+    expect(mockDocker.getContainer).toHaveBeenCalledWith('deployr-build-d-stuck1');
+    expect(mockDocker.getContainer).toHaveBeenCalledWith('deployr-build-d-stuck2');
+    expect(mockDocker.getVolume).toHaveBeenCalledWith('deployr-vol-d-stuck1');
+    expect(mockDocker.getVolume).toHaveBeenCalledWith('deployr-vol-d-stuck2');
   });
 
   it('skips deployments actively running in memory on this worker', async () => {

@@ -10,14 +10,14 @@ This document records architectural decisions made throughout the design and imp
 - **Alternatives Considered**:
   1. _Polyrepo (separate Git repositories)_: Higher operational overhead for coordinated changes between API, worker, and router. Difficult to share typed interfaces and state machine logic without publishing private npm packages.
   2. _npm / yarn workspaces_: Slower symlinking and lacks pnpm's content-addressable storage and strict peer dependency isolation.
-- **Why this one**: pnpm workspaces allow zero-overhead code sharing (`@deployservice/shared`) across Node microservices while keeping builds fast, deterministic, and isolated.
+- **Why this one**: pnpm workspaces allow zero-overhead code sharing (`@deployr/shared`) across Node microservices while keeping builds fast, deterministic, and isolated.
 - **Trade-offs**: Requires building shared packages before running consumers, slightly more verbose Docker build multi-stage files.
 
 ---
 
 ## 2. Status State Machine Enforcement
 
-- **Decision**: Enforce deployment lifecycle transitions exclusively through a single centralized function (`assertTransition(from, to)`) in `@deployservice/shared`.
+- **Decision**: Enforce deployment lifecycle transitions exclusively through a single centralized function (`assertTransition(from, to)`) in `@deployr/shared`.
 - **Transitions**:
   - `queued -> cloning -> building -> uploading -> deployed`
   - Terminal failure states: `failed`, `timed_out`, `cancelled`
@@ -131,7 +131,7 @@ This document records architectural decisions made throughout the design and imp
 
 ## 11. Worker-to-Docker Daemon Architecture: Sibling Containers via Docker Socket
 
-- **Decision**: Mount `/var/run/docker.sock` exclusively to the `worker` service container. The worker uses the Docker Engine API (via `dockerode`) to spawn ephemeral sibling containers (`deployservice-build-<id>`) on the host daemon.
+- **Decision**: Mount `/var/run/docker.sock` exclusively to the `worker` service container. The worker uses the Docker Engine API (via `dockerode`) to spawn ephemeral sibling containers (`deployr-build-<id>`) on the host daemon.
 - **Alternatives Considered**:
   1. _Docker-in-Docker (dind)_: Running a nested Docker daemon inside the worker container.
      - _Why not_: Requires running the worker container in `--privileged` mode, adding kernel-level capabilities and severely increasing attack surface. DinD also causes storage driver performance issues with nested overlayfs filesystems.
@@ -150,11 +150,11 @@ This document records architectural decisions made throughout the design and imp
 
 ## 12. Storage & Extraction Model: Dedicated Per-Build Disk Volumes
 
-- **Decision**: Use a per-build disk-backed Docker volume (`deployservice-build-<id>`) mounted at `/build`, paired with Docker Engine API archive extraction (`container.getArchive()`).
+- **Decision**: Use a per-build disk-backed Docker volume (`deployr-build-<id>`) mounted at `/build`, paired with Docker Engine API archive extraction (`container.getArchive()`).
 - **Spike Findings**: A verification spike confirmed that Docker's `container.getArchive()` **fails** on `tmpfs` mounts with `Could not find the file in container`, because `getArchive` inspects the overlayfs graph driver root filesystem rather than in-memory tmpfs mount points. Conversely, `getArchive` on a named Docker volume succeeds consistently, even when the container has already exited.
 - **Workflow**:
-  1. The worker creates a per-build volume: `deployservice-build-<id>`.
-  2. The build container mounts `deployservice-build-<id>` at `/build` and runs the build script.
+  1. The worker creates a per-build volume: `deployr-build-<id>`.
+  2. The build container mounts `deployr-build-<id>` at `/build` and runs the build script.
   3. The worker drains stdout/stderr streams with a 2 MB log capture cap (discarding overflow bytes to prevent backpressure deadlocks).
   4. On successful completion, the worker calls `container.getArchive({ path: '/build/' + outputDir })`.
   5. The tar stream is validated in-memory (Zip Slip, symlink rejection, resource bounds) and uploaded directly to MinIO.
@@ -182,7 +182,7 @@ This document records architectural decisions made throughout the design and imp
   - `SecurityOpt: ["no-new-privileges:true"]`: Forbids privilege escalation via setuid binaries.
   - `ReadonlyRootfs: true`: Root filesystem is immutable and read-only.
   - `Tmpfs`: Small in-memory `/tmp` filesystem mounted as `rw,noexec,nosuid,size=64m`.
-  - `Binds`: Only the dedicated per-build volume `deployservice-build-<id>:/build`. Zero host filesystem mounts.
+  - `Binds`: Only the dedicated per-build volume `deployr-build-<id>:/build`. Zero host filesystem mounts.
   - `Environment`:
     - `HOME=/build/.home` (writable path).
     - `npm_config_cache=/build/.cache/npm`.
@@ -197,8 +197,8 @@ This document records architectural decisions made throughout the design and imp
 
 - **Decision**:
   1. **Compose Network Hardening**: In the default `docker-compose.yml`, internal ports for `postgres` (5432), `redis` (6379), and `minio` (9000, 9001) are **NOT published** to the host interface. Development port mappings are relegated strictly to `docker-compose.dev.yml`.
-  2. **Dedicated Build Bridge Network**: Build containers run on an isolated Docker bridge network (`deployservice-build-net`). Internal infrastructure services run on `deployservice-network`.
-  3. **DNS Isolation**: Containers on `deployservice-build-net` cannot resolve `postgres`, `redis`, or `minio` by container name (NXDOMAIN).
+  2. **Dedicated Build Bridge Network**: Build containers run on an isolated Docker bridge network (`deployr-build-net`). Internal infrastructure services run on `deployr-network`.
+  3. **DNS Isolation**: Containers on `deployr-build-net` cannot resolve `postgres`, `redis`, or `minio` by container name (NXDOMAIN).
 - **Host Gateway & LAN Limitation (Documented in SECURITY.md)**:
   - Build containers have outbound internet access for `git clone` and `npm install`.
   - By Docker networking design, containers on bridge networks can route to the Docker host gateway IP (`172.17.0.1` or host IP).
@@ -227,11 +227,11 @@ This document records architectural decisions made throughout the design and imp
 
 - **Decision**:
   - **Container Tagging**: Every build container is created with standardized metadata labels:
-    - `deployservice.managed=true`
-    - `deployservice.deployment_id=<id>`
-    - `deployservice.created_at=<iso_timestamp>`
+    - `deployr.managed=true`
+    - `deployr.deployment_id=<id>`
+    - `deployr.created_at=<iso_timestamp>`
   - **Guaranteed Cleanup**: Containers and named volumes are always stopped and removed (`container.remove({ force: true })`, `volume.remove()`) in a `finally` block in the worker.
-  - **Startup Orphan Reaper**: When the worker boots up, it queries the Docker API for any containers and volumes labeled with `deployservice.managed=true`:
+  - **Startup Orphan Reaper**: When the worker boots up, it queries the Docker API for any containers and volumes labeled with `deployr.managed=true`:
     - **Single-Worker vs Multi-Worker Scoping**: In the single-worker architecture running locally via Docker Compose, any orphaned resource on reboot was left by a crashed instance. To support concurrent worker deployments safely, the reaper protects active resources: running containers and volumes are only reaped if they are older than the build timeout (`BUILD_TIMEOUT_MS`, 5 minutes) or already stopped/exited, and never if they belong to the current worker's in-memory `activeDeployments` set.
     - **Separate Resource Accounting**: Tracks and logs distinct counts for both `containersReaped` and `volumesReaped`.
     - **Explicit Cleanup Warnings**: Failed cleanup operations during finally or reaping log detailed warnings (`logger.warn`) with resource IDs instead of being swallowed silently.
@@ -275,7 +275,7 @@ In Phase 4, users watching a deployment need to see live build output in real ti
   - `stream`: Source channel indicator:
     - `stdout`: Standard output from build processes.
     - `stderr`: Standard error from build processes.
-    - `system`: Deployment lifecycle notices generated by DeployService (e.g., status changes, timeout warnings, truncation notices).
+    - `system`: Deployment lifecycle notices generated by Deployr (e.g., status changes, timeout warnings, truncation notices).
   - `data`: UTF-8 log line or text chunk.
 
 #### SSE Wire Format
@@ -392,7 +392,7 @@ In Phase 4, users watching a deployment need to see live build output in real ti
 - Builds left in non-terminal states (`cloning`, `building`, `uploading`) due to worker crash or ungraceful SIGKILL are reaped by `recoverStuckDeployments`:
   - Run immediately on worker bootstrap and periodically every 60 seconds.
   - Active builds in memory on the current worker are preserved.
-  - Stuck builds have associated Docker containers (`deployservice-build-<id>`) and volumes (`deployservice-vol-<id>`) forcefully reaped, Postgres status updated to `failed` with descriptive error message, and terminal end event emitted to the Redis log stream.
+  - Stuck builds have associated Docker containers (`deployr-build-<id>`) and volumes (`deployr-vol-<id>`) forcefully reaped, Postgres status updated to `failed` with descriptive error message, and terminal end event emitted to the Redis log stream.
 
 ### 19.3 Atomic Releases & Rollback
 
@@ -406,7 +406,7 @@ In Phase 4, users watching a deployment need to see live build output in real ti
 
 - `POST /deployments/:id/cancel` requires `API_KEY` authentication.
 - For `queued` deployments: job is located in BullMQ waiting/delayed lists and removed immediately.
-- For active builds: API publishes cancellation message on Redis pub/sub channel `deployservice:cancel`. Worker listener triggers immediate container termination (`docker.kill()`), catches cancellation, marks status `cancelled` in Postgres, and emits terminal end event with exit code 130 to Redis log stream.
+- For active builds: API publishes cancellation message on Redis pub/sub channel `deployr:cancel`. Worker listener triggers immediate container termination (`docker.kill()`), catches cancellation, marks status `cancelled` in Postgres, and emits terminal end event with exit code 130 to Redis log stream.
 - Terminal deployments (`deployed`, `failed`, `cancelled`, `timed_out`) return 409 Conflict.
 
 ### 19.5 Graceful Shutdown & Maintenance

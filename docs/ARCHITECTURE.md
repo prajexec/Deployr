@@ -1,8 +1,8 @@
-# DeployService Architecture
+# Deployr Architecture
 
 ## Overview
 
-DeployService is an open-source, self-hosted deployment platform inspired by Vercel and Netlify. It accepts public Git repositories, builds them inside isolated, resource-constrained Docker containers, stores static build artifacts in an S3-compatible object store (MinIO), and serves them through a wildcard reverse-proxy router supporting both immutable preview subdomains and atomic project production releases.
+Deployr is an open-source, self-hosted deployment platform inspired by Vercel and Netlify. It accepts public Git repositories, builds them inside isolated, resource-constrained Docker containers, stores static build artifacts in an S3-compatible object store (MinIO), and serves them through a wildcard reverse-proxy router supporting both immutable preview subdomains and atomic project production releases.
 
 ```mermaid
 flowchart TD
@@ -61,7 +61,7 @@ flowchart TD
   - `UserBuildError`: syntax errors, test failures, non-zero exit codes, cgroup OOM kills, and build timeouts throw BullMQ's `UnrecoverableError` (no wasteful retries).
   - `InfrastructureError`: transient Docker socket failures, MinIO write timeouts, or Postgres connection drops retry with exponential backoff up to 3 attempts.
 - **Supervisor Recovery**: Runs on startup and periodically every 60s. Detects deployments stuck in `cloning`, `building`, or `uploading` that are not actively running in memory, not queued in BullMQ, and older than the build timeout, marking them `failed` and reaping orphaned Docker containers/volumes.
-- **Cancellation Listener**: Listens on Redis pub/sub channel `deployservice:cancel`. When a cancel signal arrives for an active build, forcefully terminates the container (`docker.kill()`), transitions state to `cancelled`, and emits exit code 130 to the Redis stream.
+- **Cancellation Listener**: Listens on Redis pub/sub channel `deployr:cancel`. When a cancel signal arrives for an active build, forcefully terminates the container (`docker.kill()`), transitions state to `cancelled`, and emits exit code 130 to the Redis stream.
 - **Periodic Maintenance**: Reaps orphaned containers and volumes older than 1 hour and sets 24-hour expiration (`EXPIRE 86400`) on Redis log streams.
 
 ### 3. Container Build Sandbox (`docker/builder`)
@@ -78,7 +78,7 @@ flowchart TD
   - PID limit: 100 max processes (`PidsLimit: 100`) to prevent fork bombs.
   - Wall-clock timeout: 5 minutes (`BUILD_TIMEOUT_MS=300000`).
 - **Network Isolation**:
-  - Dedicated bridge network (`deployservice-build-net`) with internal routing.
+  - Dedicated bridge network (`deployr-build-net`) with internal routing.
   - Production compose does not publish database or cache ports to the host interface.
 
 ### 4. Edge Router (`apps/router`)
@@ -110,7 +110,7 @@ flowchart TD
 
 1. User submits repository URL via `POST /deployments` with `x-api-key`.
 2. API validates repo URL format, creates or retrieves project row, inserts deployment in `queued` status, and pushes job to BullMQ.
-3. Worker picks up job, marks deployment `cloning`, and starts ephemeral container on `deployservice-build-net`.
+3. Worker picks up job, marks deployment `cloning`, and starts ephemeral container on `deployr-build-net`.
 4. Container runs `build-entrypoint.sh`: clones repo at shallow depth (`--depth=1`), detects framework (Vite, Next.js, Create React App, Astro, static), executes build command, and writes artifacts to `/build/output`.
 5. Worker extracts build directory from container as a tar stream, extracts files, uploads each object to MinIO under `deployments/<id>/*`, and cleans up Docker resources.
 6. Worker transitions status to `deployed`, atomically updates `projects.current_deployment_id`, and writes final `end` marker to Redis stream.

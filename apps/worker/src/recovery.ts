@@ -8,7 +8,7 @@ import {
   getStuckDeployments,
   logger,
   updateDeploymentStatus,
-} from '@deployservice/shared';
+} from '@deployr/shared';
 import { activeDeployments, getDockerClient } from './builder.js';
 import { DeploymentLogWriter } from './stream-writer.js';
 
@@ -92,7 +92,7 @@ export async function recoverStuckDeployments(
     );
 
     // 1. Clean up container if present
-    const containerName = `deployservice-build-${dep.id}`;
+    const containerName = `deployr-build-${dep.id}`;
     try {
       const ctr = docker.getContainer(containerName);
       await ctr.kill().catch(() => {});
@@ -102,7 +102,7 @@ export async function recoverStuckDeployments(
     }
 
     // 2. Clean up volume if present
-    const volumeName = `deployservice-vol-${dep.id}`;
+    const volumeName = `deployr-vol-${dep.id}`;
     try {
       const vol = docker.getVolume(volumeName);
       await vol.remove({ force: true }).catch(() => {});

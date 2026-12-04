@@ -1,4 +1,4 @@
-import { Redis, redactSecrets } from '@deployservice/shared';
+import { Redis, redactSecrets } from '@deployr/shared';
 
 export interface LogBatchItem {
   stream: 'stdout' | 'stderr' | 'system';

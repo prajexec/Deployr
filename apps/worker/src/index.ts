@@ -5,7 +5,7 @@ import {
   getRedisClient,
   logger,
   updateDeploymentStatus,
-} from '@deployservice/shared';
+} from '@deployr/shared';
 import {
   activeDeployments,
   cancelActiveBuild,
@@ -106,9 +106,9 @@ async function bootstrap() {
   // 4. Subscribe to cancellation channel
   try {
     cancelSubscriber = redis.duplicate();
-    await cancelSubscriber.subscribe('deployservice:cancel');
+    await cancelSubscriber.subscribe('deployr:cancel');
     cancelSubscriber.on('message', async (channel: string, deploymentId: string) => {
-      if (channel === 'deployservice:cancel') {
+      if (channel === 'deployr:cancel') {
         logger.info({ deploymentId }, 'Received cancellation pub/sub message');
         await cancelActiveBuild(deploymentId);
       }
@@ -132,7 +132,7 @@ const shutdown = async (signal: string) => {
     const docker = getDockerClient();
     for (const depId of activeDeployments) {
       try {
-        const ctr = docker.getContainer(`deployservice-build-${depId}`);
+        const ctr = docker.getContainer(`deployr-build-${depId}`);
         await ctr.kill().catch(() => {});
         await ctr.remove({ force: true }).catch(() => {});
         await updateDeploymentStatus(depId, DeploymentStatus.FAILED, {

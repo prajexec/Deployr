@@ -17,7 +17,7 @@ import {
   runMigrations,
   updateDeploymentStatus,
   uploadObject,
-} from '@deployservice/shared';
+} from '@deployr/shared';
 import { buildServer } from '../../apps/api/src/server.js';
 import { buildRouter } from '../../apps/router/src/server.js';
 import { recoverStuckDeployments } from '../../apps/worker/src/recovery.js';
@@ -79,7 +79,7 @@ describe('Phase 5 Integration: Robustness, Cancellation, and Atomic Rollback', (
     expect(updated?.error_message).toMatch(/cancelled by user/i);
 
     // Verify terminal end event on Redis stream
-    const entries = await redis.xrevrange(`deployservice:logs:${depId}`, '+', '-', 'COUNT', 1);
+    const entries = await redis.xrevrange(`deployr:logs:${depId}`, '+', '-', 'COUNT', 1);
     expect(entries.length).toBeGreaterThan(0);
     const fields = entries[0][1];
     expect(fields).toContain('event');

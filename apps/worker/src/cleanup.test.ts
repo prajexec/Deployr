@@ -9,7 +9,7 @@ describe('Worker Periodic Cleanup Task', () => {
     };
 
     const mockRedis: any = {
-      keys: vi.fn().mockResolvedValue(['deployservice:logs:d-1', 'deployservice:logs:d-2']),
+      keys: vi.fn().mockResolvedValue(['deployr:logs:d-1', 'deployr:logs:d-2']),
       ttl: vi.fn().mockResolvedValueOnce(-1).mockResolvedValueOnce(3600),
       expire: vi.fn().mockResolvedValue(1),
     };
@@ -21,8 +21,8 @@ describe('Worker Periodic Cleanup Task', () => {
     });
 
     expect(result.streamsExamined).toBe(2);
-    expect(mockRedis.keys).toHaveBeenCalledWith('deployservice:logs:d-*');
+    expect(mockRedis.keys).toHaveBeenCalledWith('deployr:logs:d-*');
     expect(mockRedis.expire).toHaveBeenCalledTimes(1);
-    expect(mockRedis.expire).toHaveBeenCalledWith('deployservice:logs:d-1', 86400);
+    expect(mockRedis.expire).toHaveBeenCalledWith('deployr:logs:d-1', 86400);
   });
 });

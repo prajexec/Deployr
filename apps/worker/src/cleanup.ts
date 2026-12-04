@@ -1,5 +1,5 @@
 import Docker from 'dockerode';
-import { logger } from '@deployservice/shared';
+import { logger } from '@deployr/shared';
 import { getDockerClient, reapOrphanedContainers } from './builder.js';
 
 export interface CleanupOptions {
@@ -32,7 +32,7 @@ export async function runCleanupTask(options: CleanupOptions = {}): Promise<Clea
   let streamsExamined = 0;
   if (redis) {
     try {
-      const keys = await redis.keys('deployservice:logs:d-*');
+      const keys = await redis.keys('deployr:logs:d-*');
       streamsExamined = keys.length;
       for (const key of keys) {
         const ttl = await redis.ttl(key);

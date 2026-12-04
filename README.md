@@ -1,80 +1,88 @@
-# DeployService
+# Deployr
 
-A self-hosted, production-grade deployment platform (Vercel/Netlify-style) built from scratch using TypeScript, Fastify, BullMQ, Redis, PostgreSQL, and MinIO (S3-compatible).
+A self-hosted static site deployment platform (Vercel/Netlify-style) built with TypeScript, Fastify, BullMQ, Redis, PostgreSQL, and MinIO (S3-compatible).
+
+Paste a public GitHub repository URL, watch live build logs stream in real time, and get immutable preview URLs plus zero-downtime production releases and instant rollbacks.
 
 <!-- Demo GIF Placeholder -->
-<!-- ![DeployService Demo](docs/assets/demo.gif) -->
+<!-- ![Deployr Demo](docs/assets/demo.gif) -->
 
-> _Demo recording script available at [docs/DEMO.md](docs/DEMO.md)._
-
-> [!NOTE]
-> **Container Sandboxing:** Untrusted builds execute inside isolated Docker sandbox containers with hard cgroup memory limits (512MB, swap disabled), CPU quotas (1 core), process limits (100 PIDs), dropped capabilities (`CapDrop: ALL`), read-only root filesystems, and dedicated bridge network isolation. See [SECURITY.md](SECURITY.md) for full threat model and defense-in-depth analysis.
+> _Want to record the demo? Follow the step-by-step script in [docs/DEMO.md](docs/DEMO.md)._
 
 ---
 
-## Architecture Overview
+## How It Works
 
-- **`apps/api`**: Fastify REST API with API key authentication, rate limiting, strict SSRF/input validation, BullMQ job producer, and live Server-Sent Events (SSE) log streaming.
-- **`apps/worker`**: BullMQ queue consumer running isolated Docker builds, live Redis log streaming, MinIO artifact uploads, atomic release pointer switches, cancellation listener, and supervisor crash recovery.
-- **`apps/router`**: Wildcard reverse proxy routing `http://<deploymentId>.localhost:8080` (preview) and `http://<projectId>.localhost:8080` (production) to S3 static assets with LRU caching, MIME typing, SPA fallback, and path traversal protection.
-- **`apps/web`**: React 18 + Vite + Tailwind CSS dashboard with deployments list, status badges, live console viewer, one-click cancellation, and instant rollback.
-- **`packages/shared`**: Shared TypeScript types, state machine transitions, Postgres/Drizzle schemas and migrations, Redis client, S3 client, and validation utilities.
+1. **Submit a GitHub Repo** — Trigger a build via the web dashboard or `POST /deployments` (protected by `API_KEY` and strict SSRF validation).
+2. **Isolated Sandbox Build** — A BullMQ worker spawns an ephemeral, non-root Docker container with a read-only root filesystem, 512 MB RAM cap, 1 vCPU limit, 100 PID limit, and dropped Linux capabilities (`CapDrop: ALL`). See [SECURITY.md](SECURITY.md) for the full threat model.
+3. **Live Log Streaming** — Container `stdout`/`stderr` is redacted for common secret patterns and streamed over Server-Sent Events (`SSE`) via Redis Streams with `Last-Event-ID` reconnection support.
+4. **Edge Serving & Instant Rollback** — Built static files (`Vite`, `CRA`, or plain `HTML`) are uploaded to MinIO S3 storage. Every successful build gets:
+   - **Preview URL**: `http://<deploymentId>.localhost:8080` (immutable per build)
+   - **Production URL**: `http://<projectId>.localhost:8080` (atomic pointer switch with instant rollback)
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for full architecture diagrams and workflows.
+---
+
+## Services & Packages
+
+| Package | Port | Responsibility |
+|---|---|---|
+| [`apps/web`](apps/web) | `5173` | React 18 + Tailwind dashboard for deploying repos, streaming logs, cancelling builds, rolling back releases, and deleting old deployments |
+| [`apps/api`](apps/api) | `3000` | Fastify REST API with constant-time `x-api-key` auth, rate limiting, BullMQ job producer, and SSE log streaming |
+| [`apps/worker`](apps/worker) | — | BullMQ consumer orchestrating isolated Docker builds, tar extraction, S3 uploads, crash recovery, and cancellation |
+| [`apps/router`](apps/router) | `8080` | Wildcard subdomain proxy serving static assets from MinIO with LRU caching, SPA fallback, and path traversal checks |
+| [`packages/shared`](packages/shared) | — | Shared config, Zod schemas, state machine (`assertTransition`), Drizzle ORM migrations, Redis/S3 clients, and validation |
+
+For system diagrams and internal workflows, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ---
 
 ## Quickstart
 
-### 1. Prerequisites
+### Prerequisites
 
-- Docker & Docker Compose
-- Node.js 20+
-- pnpm 9+
-- `openssl` CLI
+- **Docker & Docker Compose**
+- **Node.js 20+** and **pnpm 9+**
+- **`openssl`** CLI (for generating the API key)
 
-### 2. Fresh Clone Setup
-
-Follow these exact steps from a clean clone:
+### Fresh Clone Setup
 
 ```bash
-# 1. Clone repository & enter workspace
+# 1. Clone the repository
 git clone https://github.com/prajexec/Deployr.git && cd Deployr
 
-# 2. Configure environment and generate secure API key
+# 2. Create your .env file
 cp .env.example .env
 
-# Generate API key (required: API refuses to start with missing, empty, or placeholder key):
+# 3. Generate and save a required API key
 export API_KEY=$(openssl rand -hex 32)
-# Set API_KEY in .env (macOS / BSD):
-sed -i '' "s|^API_KEY=.*|API_KEY=${API_KEY}|" .env
-# (On Linux, use: sed -i "s|^API_KEY=.*|API_KEY=${API_KEY}|" .env)
+sed -i '' "s|^API_KEY=.*|API_KEY=${API_KEY}|" .env   # macOS / BSD
+# sed -i "s|^API_KEY=.*|API_KEY=${API_KEY}|" .env    # Linux
 
-# 3. Install workspace dependencies
+# 4. Install workspace dependencies
 pnpm install
 
-# 4. Build and start all services via Docker Compose
+# 5. Build and start all services
 docker compose up -d --build
 ```
 
-`docker compose up -d --build` builds all application containers and the isolated sandbox builder image (`deployservice-builder:latest`). The worker automatically and idempotently creates the dedicated build bridge network (`deployservice-build-net`) on startup before processing any build jobs. No manual Docker commands are needed.
+`docker compose up -d --build` builds all services and the sandbox builder image (`deployr-builder:latest`). On startup, the worker automatically creates the isolated bridge network (`deployr-build-net`) before running any builds.
 
 > [!TIP]
-> **Web Dashboard Access**: Open `http://localhost:5173` in your browser. Enter your generated `API_KEY` into the top bar's **API Key** input (persisted in local storage) to view existing builds or trigger new deployments.
+> **Dashboard Login**: Open [`http://localhost:5173`](http://localhost:5173), paste your `API_KEY` into the top-right **API Key** input (saved automatically in browser local storage), and click **Refresh**. You can print your current key anytime with `grep API_KEY .env`.
 
 ---
 
-## Usage Guide
+## Usage
 
-### 1. Deploy via Web Dashboard
+### Option 1: Web Dashboard (`http://localhost:5173`)
 
-1. Open `http://localhost:5173`.
-2. Enter your `API_KEY` in the top navigation bar.
-3. Paste a public GitHub URL (e.g. `https://github.com/octocat/Spoon-Knife`) and click **Deploy**.
-4. The dashboard redirects to the deployment console with real-time SSE streaming logs.
-5. Once complete, click **Preview URL** or **Production Release** to open the hosted static site.
+1. Enter your `API_KEY` in the top bar.
+2. Paste a public GitHub repository URL (for example, `https://github.com/octocat/Spoon-Knife`) and click **Deploy**.
+3. Watch live logs stream in the build console until the status turns **Deployed**.
+4. Open **Preview URL ↗** for that specific build or **Production Release ↗** for the project's live URL.
+5. Use **Cancel**, **Rollback**, or **Delete** directly from the deployments list or detail page.
 
-### 2. Deploy via REST API (CLI)
+### Option 2: REST API (`http://localhost:3000`)
 
 ```bash
 # 1. Trigger a deployment
@@ -82,36 +90,27 @@ curl -s -X POST http://localhost:3000/deployments \
   -H "Content-Type: application/json" \
   -H "x-api-key: $API_KEY" \
   -d '{"repoUrl": "https://github.com/octocat/Spoon-Knife"}'
+# -> {"id":"d-...","status":"queued","projectId":"prj_...","repoUrl":"..."}
 
-# Response:
-# {"id":"d-...","status":"queued","projectId":"prj_...","repoUrl":"..."}
-```
+# 2. Stream live build logs (SSE)
+curl -N http://localhost:3000/deployments/<deploymentId>/logs
 
-```bash
-# 2. Stream live build logs in real time
-curl -N http://localhost:3000/deployments/<id>/logs
-```
+# 3. Visit the deployed site via the edge router
+curl -H "Host: <deploymentId>.localhost:8080" http://127.0.0.1:8080/index.html   # Preview
+curl -H "Host: <projectId>.localhost:8080" http://127.0.0.1:8080/index.html      # Production
 
-```bash
-# 3. Visit the deployed application once ready
-# Preview build:
-curl -H "Host: <id>.localhost:8080" http://127.0.0.1:8080/index.html
-
-# Project production release:
-curl -H "Host: <projectId>.localhost:8080" http://127.0.0.1:8080/index.html
-```
-
-```bash
-# 4. Rollback project to an earlier deployment
+# 4. Instant rollback to an earlier deployment
 curl -s -X POST http://localhost:3000/projects/<projectId>/rollback \
   -H "Content-Type: application/json" \
   -H "x-api-key: $API_KEY" \
-  -d '{"targetDeploymentId": "<earlier-deployment-id>"}'
-```
+  -d '{"targetDeploymentId": "<earlierDeploymentId>"}'
 
-```bash
-# 5. Cancel an active build
-curl -s -X POST http://localhost:3000/deployments/<id>/cancel \
+# 5. Cancel an in-progress build
+curl -s -X POST http://localhost:3000/deployments/<deploymentId>/cancel \
+  -H "x-api-key: $API_KEY"
+
+# 6. Permanently delete a finished deployment (S3 assets, Redis logs, and DB record)
+curl -s -X DELETE http://localhost:3000/deployments/<deploymentId> \
   -H "x-api-key: $API_KEY"
 ```
 
@@ -119,13 +118,13 @@ curl -s -X POST http://localhost:3000/deployments/<id>/cancel \
 
 ## Running Tests
 
-All published host ports across `docker-compose.yml` (API `3000`, Router `8080`, Web `5173`) and `docker-compose.dev.yml` (Postgres `5432`, Redis `6379`, MinIO `9000/9001`) are bound to loopback `127.0.0.1` to prevent services from being exposed to the local network.
+All published ports in `docker-compose.yml` (`3000`, `8080`, `5173`) and `docker-compose.dev.yml` (`5432`, `6379`, `9000/9001`) bind exclusively to `127.0.0.1` so local services are never exposed to your LAN.
 
 ```bash
-# Unit tests (14 test files, 99 tests - runs with zero Docker dependencies)
+# Unit tests (no Docker dependencies required)
 pnpm test
 
-# Integration tests (runs against live Postgres, Redis, and MinIO via dev overlay)
+# Integration tests (uses dev overlay to expose Postgres, Redis, and MinIO to localhost)
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
 pnpm test:integration
 ```
@@ -134,8 +133,10 @@ pnpm test:integration
 
 ## Documentation
 
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): Full system diagrams, component breakdown, and lifecycle workflows.
-- [SECURITY.md](SECURITY.md): Threat model, sandbox constraints, and honest known limitations.
-- [docs/DECISIONS.md](docs/DECISIONS.md): Architectural Decision Records (ADRs) for Phases 1 through 5.
-- [docs/INTERVIEW.md](docs/INTERVIEW.md): Comprehensive system walkthrough, trade-off analyses, bug autopsies, and interview Q&A.
-- [docs/DEMO.md](docs/DEMO.md): Step-by-step recording script for demonstration.
+| Document | Description |
+|---|---|
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | System diagrams, service breakdown, and end-to-end request lifecycles |
+| [SECURITY.md](SECURITY.md) | Sandbox constraints, network isolation, SSRF defense, and honest known limitations |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Architectural Decision Records (ADRs) explaining key engineering choices |
+| [docs/INTERVIEW.md](docs/INTERVIEW.md) | Deep-dive walkthrough, trade-offs, bug post-mortems, and Q&A |
+| [docs/DEMO.md](docs/DEMO.md) | Timed recording script for capturing a demo GIF |

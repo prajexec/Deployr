@@ -20,27 +20,27 @@ describe('ensureBuildNetwork', () => {
     const createNetwork = vi.fn().mockResolvedValue({});
     const mockDocker = { listNetworks, createNetwork } as any;
 
-    await ensureBuildNetwork(mockDocker, 'deployservice-build-net');
+    await ensureBuildNetwork(mockDocker, 'deployr-build-net');
 
     expect(listNetworks).toHaveBeenCalledWith({
-      filters: { name: ['deployservice-build-net'] },
+      filters: { name: ['deployr-build-net'] },
     });
     expect(createNetwork).toHaveBeenCalledWith({
-      Name: 'deployservice-build-net',
+      Name: 'deployr-build-net',
       Driver: 'bridge',
       CheckDuplicate: true,
       Labels: {
-        'deployservice.managed': 'true',
+        'deployr.managed': 'true',
       },
     });
   });
 
   it('is a no-op if the network already exists', async () => {
-    const listNetworks = vi.fn().mockResolvedValue([{ Name: 'deployservice-build-net' }]);
+    const listNetworks = vi.fn().mockResolvedValue([{ Name: 'deployr-build-net' }]);
     const createNetwork = vi.fn();
     const mockDocker = { listNetworks, createNetwork } as any;
 
-    await ensureBuildNetwork(mockDocker, 'deployservice-build-net');
+    await ensureBuildNetwork(mockDocker, 'deployr-build-net');
 
     expect(listNetworks).toHaveBeenCalled();
     expect(createNetwork).not.toHaveBeenCalled();
@@ -49,13 +49,13 @@ describe('ensureBuildNetwork', () => {
   it('safely handles 409 Conflict when creation races with another worker', async () => {
     const listNetworks = vi.fn().mockResolvedValue([]);
     const conflictError: any = new Error(
-      'network with name deployservice-build-net already exists'
+      'network with name deployr-build-net already exists'
     );
     conflictError.statusCode = 409;
     const createNetwork = vi.fn().mockRejectedValue(conflictError);
     const mockDocker = { listNetworks, createNetwork } as any;
 
-    await expect(ensureBuildNetwork(mockDocker, 'deployservice-build-net')).resolves.not.toThrow();
+    await expect(ensureBuildNetwork(mockDocker, 'deployr-build-net')).resolves.not.toThrow();
   });
 
   it('re-throws unexpected daemon errors', async () => {
@@ -64,7 +64,7 @@ describe('ensureBuildNetwork', () => {
     const createNetwork = vi.fn().mockRejectedValue(daemonError);
     const mockDocker = { listNetworks, createNetwork } as any;
 
-    await expect(ensureBuildNetwork(mockDocker, 'deployservice-build-net')).rejects.toThrow(
+    await expect(ensureBuildNetwork(mockDocker, 'deployr-build-net')).rejects.toThrow(
       'Docker daemon socket failure'
     );
   });

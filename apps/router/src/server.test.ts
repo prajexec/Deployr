@@ -1,6 +1,6 @@
 import { Readable } from 'node:stream';
 import { describe, expect, it, vi } from 'vitest';
-import * as shared from '@deployservice/shared';
+import * as shared from '@deployr/shared';
 import { buildRouter, extractAndValidateSubdomain, sanitizePath } from './server.js';
 
 describe('extractAndValidateSubdomain', () => {

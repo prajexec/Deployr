@@ -1,6 +1,6 @@
 # Demo Recording Guide (GIF Walkthrough)
 
-This guide provides a timed, step-by-step script for recording a clean 30–45 second demo GIF of DeployService.
+This guide provides a timed, step-by-step script for recording a clean 30–45 second demo GIF of Deployr.
 
 ---
 
@@ -39,7 +39,7 @@ This guide provides a timed, step-by-step script for recording a clean 30–45 s
 - **Visual**: The UI immediately transitions to the **Build Console** detail view.
 - **Visual**: Show live stream logs updating in real time:
   ```
-  [builder] DeployService Container Sandbox Entrypoint started.
+  [builder] Deployr Container Sandbox Entrypoint started.
   [builder] Cloning repository: https://github.com/octocat/Spoon-Knife
   [builder] Cloned commit: d0dd1f61b33d64e29d8bc1372a94ef6a2fee76a9
   [builder] Detected framework: static (output: .)
@@ -71,5 +71,5 @@ This guide provides a timed, step-by-step script for recording a clean 30–45 s
 ## Exporting Tips
 
 - **Framerate**: 20–30 FPS is optimal for smooth terminal scrolling.
-- **Colors**: Use dark mode (default in DeployService UI).
+- **Colors**: Use dark mode (default in Deployr UI).
 - **Save Path**: Export the final GIF to `docs/assets/demo.gif`.

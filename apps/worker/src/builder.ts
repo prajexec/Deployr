@@ -292,7 +292,7 @@ export async function executeBuild(
   const maxLogBytes = options.maxLogBytes ?? 2 * 1024 * 1024; // 2 MB cap
 
   const containerName = `deployr-build-${deploymentId}`;
-  const volumeName = `deployservice-vol-${deploymentId}`;
+  const volumeName = `deployr-vol-${deploymentId}`;
 
   activeDeployments.add(deploymentId);
 
@@ -350,7 +350,7 @@ export async function executeBuild(
         Privileged: false,
 
         // Network isolation: dedicated bridge network separate from compose network
-        NetworkMode: 'deployservice-build-net',
+        NetworkMode: BUILD_NETWORK_NAME,
         ...(options.enableHostInternalForTest
           ? { ExtraHosts: ['host.docker.internal:host-gateway'] }
           : {}),

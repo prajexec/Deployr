@@ -1,6 +1,6 @@
 import { UnrecoverableError } from 'bullmq';
 import { executeBuild } from './builder.js';
-import { logger, UserBuildError } from '@deployservice/shared';
+import { logger, UserBuildError } from '@deployr/shared';
 
 export interface DeploymentJobData {
   deploymentId: string;
