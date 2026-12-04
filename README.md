@@ -4,9 +4,6 @@ A self-hosted static site deployment platform (Vercel/Netlify-style) built with 
 
 Paste a public GitHub repository URL, watch live build logs stream in real time, and get immutable preview URLs plus zero-downtime production releases and instant rollbacks.
 
-<!-- Demo GIF Placeholder: record your own GIF using docs/DEMO.md, save to docs/assets/demo.gif, and uncomment below -->
-<!-- ![Deployr Demo](docs/assets/demo.gif) -->
-
 ---
 
 ## How It Works
@@ -151,4 +148,4 @@ pnpm test:integration
 | [SECURITY.md](SECURITY.md)                   | Sandbox constraints, network isolation, SSRF defense, and honest known limitations |
 | [docs/DECISIONS.md](docs/DECISIONS.md)       | Architectural Decision Records (ADRs) explaining key engineering choices           |
 | [docs/INTERVIEW.md](docs/INTERVIEW.md)       | Deep-dive walkthrough, trade-offs, bug post-mortems, and Q&A                       |
-| [docs/DEMO.md](docs/DEMO.md)                 | DIY recording script (with timestamps) to capture your own demo GIF                |
+| [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md)   | Step-by-step hands-on walkthrough of deploying, rolling back, and cancelling       |
