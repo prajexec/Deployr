@@ -477,10 +477,7 @@ describe('API Server', () => {
       expect(body.id).toBe(VALID_ID);
       expect(body.deleted).toBe(true);
       expect(deleteAssetsSpy).toHaveBeenCalledWith(VALID_ID);
-      expect(mockRedis.del).toHaveBeenCalledWith(
-        `logs:${VALID_ID}`,
-        `deployr:logs:${VALID_ID}`
-      );
+      expect(mockRedis.del).toHaveBeenCalledWith(`logs:${VALID_ID}`, `deployr:logs:${VALID_ID}`);
       expect(deleteRecordSpy).toHaveBeenCalledWith(VALID_ID);
       await app.close();
     });

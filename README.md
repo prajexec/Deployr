@@ -4,14 +4,26 @@ A self-hosted static site deployment platform (Vercel/Netlify-style) built with 
 
 Paste a public GitHub repository URL, watch live build logs stream in real time, and get immutable preview URLs plus zero-downtime production releases and instant rollbacks.
 
-<!-- Demo GIF Placeholder -->
+<!-- Demo GIF Placeholder: record your own GIF using docs/DEMO.md, save to docs/assets/demo.gif, and uncomment below -->
 <!-- ![Deployr Demo](docs/assets/demo.gif) -->
-
-> _Want to record the demo? Follow the step-by-step script in [docs/DEMO.md](docs/DEMO.md)._
 
 ---
 
 ## How It Works
+
+```mermaid
+flowchart LR
+    Dev["Developer (UI / CLI)"] -->|"1. Submit GitHub URL"| API["API (:3000)"]
+    API -->|"2. Validate & Enqueue"| Queue[("Redis / BullMQ")]
+    Queue -->|"3. Dequeue Job"| Worker["Worker"]
+    Worker -->|"4. Run Isolated Build"| Sandbox["Docker Sandbox (non-root, 512MB)"]
+    Sandbox -.->|"Live Logs (SSE)"| Queue
+    Worker -->|"5. Upload Build Assets"| S3[("MinIO S3")]
+    Worker -->|"6. Update Release Pointer"| DB[("PostgreSQL")]
+    Visitor["Visitor Browser"] -->|"Preview or Production URL"| Router["Edge Router (:8080)"]
+    Router -->|"Lookup Release"| DB
+    Router -->|"Serve Files"| S3
+```
 
 1. **Submit a GitHub Repo** — Trigger a build via the web dashboard or `POST /deployments` (protected by `API_KEY` and strict SSRF validation).
 2. **Isolated Sandbox Build** — A BullMQ worker spawns an ephemeral, non-root Docker container with a read-only root filesystem, 512 MB RAM cap, 1 vCPU limit, 100 PID limit, and dropped Linux capabilities (`CapDrop: ALL`). See [SECURITY.md](SECURITY.md) for the full threat model.
@@ -24,13 +36,13 @@ Paste a public GitHub repository URL, watch live build logs stream in real time,
 
 ## Services & Packages
 
-| Package | Port | Responsibility |
-|---|---|---|
-| [`apps/web`](apps/web) | `5173` | React 18 + Tailwind dashboard for deploying repos, streaming logs, cancelling builds, rolling back releases, and deleting old deployments |
-| [`apps/api`](apps/api) | `3000` | Fastify REST API with constant-time `x-api-key` auth, rate limiting, BullMQ job producer, and SSE log streaming |
-| [`apps/worker`](apps/worker) | — | BullMQ consumer orchestrating isolated Docker builds, tar extraction, S3 uploads, crash recovery, and cancellation |
-| [`apps/router`](apps/router) | `8080` | Wildcard subdomain proxy serving static assets from MinIO with LRU caching, SPA fallback, and path traversal checks |
-| [`packages/shared`](packages/shared) | — | Shared config, Zod schemas, state machine (`assertTransition`), Drizzle ORM migrations, Redis/S3 clients, and validation |
+| Package                              | Port   | Responsibility                                                                                                                            |
+| ------------------------------------ | ------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| [`apps/web`](apps/web)               | `5173` | React 18 + Tailwind dashboard for deploying repos, streaming logs, cancelling builds, rolling back releases, and deleting old deployments |
+| [`apps/api`](apps/api)               | `3000` | Fastify REST API with constant-time `x-api-key` auth, rate limiting, BullMQ job producer, and SSE log streaming                           |
+| [`apps/worker`](apps/worker)         | —      | BullMQ consumer orchestrating isolated Docker builds, tar extraction, S3 uploads, crash recovery, and cancellation                        |
+| [`apps/router`](apps/router)         | `8080` | Wildcard subdomain proxy serving static assets from MinIO with LRU caching, SPA fallback, and path traversal checks                       |
+| [`packages/shared`](packages/shared) | —      | Shared config, Zod schemas, state machine (`assertTransition`), Drizzle ORM migrations, Redis/S3 clients, and validation                  |
 
 For system diagrams and internal workflows, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -133,10 +145,10 @@ pnpm test:integration
 
 ## Documentation
 
-| Document | Description |
-|---|---|
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | System diagrams, service breakdown, and end-to-end request lifecycles |
-| [SECURITY.md](SECURITY.md) | Sandbox constraints, network isolation, SSRF defense, and honest known limitations |
-| [docs/DECISIONS.md](docs/DECISIONS.md) | Architectural Decision Records (ADRs) explaining key engineering choices |
-| [docs/INTERVIEW.md](docs/INTERVIEW.md) | Deep-dive walkthrough, trade-offs, bug post-mortems, and Q&A |
-| [docs/DEMO.md](docs/DEMO.md) | Timed recording script for capturing a demo GIF |
+| Document                                     | Description                                                                        |
+| -------------------------------------------- | ---------------------------------------------------------------------------------- |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | System diagrams, service breakdown, and end-to-end request lifecycles              |
+| [SECURITY.md](SECURITY.md)                   | Sandbox constraints, network isolation, SSRF defense, and honest known limitations |
+| [docs/DECISIONS.md](docs/DECISIONS.md)       | Architectural Decision Records (ADRs) explaining key engineering choices           |
+| [docs/INTERVIEW.md](docs/INTERVIEW.md)       | Deep-dive walkthrough, trade-offs, bug post-mortems, and Q&A                       |
+| [docs/DEMO.md](docs/DEMO.md)                 | DIY recording script (with timestamps) to capture your own demo GIF                |

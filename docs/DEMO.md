@@ -1,5 +1,8 @@
 # Demo Recording Guide (GIF Walkthrough)
 
+> [!NOTE]
+> **This is a recording script, not a GIF.** No pre-recorded GIF is included in the repository yet. Follow these timed steps to record your own walkthrough, save it as `docs/assets/demo.gif`, and uncomment the image placeholder in `README.md`.
+
 This guide provides a timed, step-by-step script for recording a clean 30–45 second demo GIF of Deployr.
 
 ---

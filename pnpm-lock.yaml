@@ -23,7 +23,7 @@ importers:
 
   apps/api:
     dependencies:
-      '@deployservice/shared':
+      '@deployr/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       '@fastify/cors':
@@ -48,7 +48,7 @@ importers:
 
   apps/router:
     dependencies:
-      '@deployservice/shared':
+      '@deployr/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       fastify:
@@ -107,7 +107,7 @@ importers:
 
   apps/worker:
     dependencies:
-      '@deployservice/shared':
+      '@deployr/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       bullmq:

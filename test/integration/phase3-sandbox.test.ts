@@ -90,9 +90,7 @@ describe(
         xrange: vi.fn().mockResolvedValue([]),
         publish: vi.fn().mockResolvedValue(1),
       };
-      vi.spyOn(await import('@deployr/shared'), 'getRedisClient').mockReturnValue(
-        mockRedis as any
-      );
+      vi.spyOn(await import('@deployr/shared'), 'getRedisClient').mockReturnValue(mockRedis as any);
     });
 
     function seedDeployment(id: string) {
